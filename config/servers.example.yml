@@ -1,0 +1,25 @@
+# Synthetic SQL Server migration topology configuration.
+# Copy to config/servers.yml and update with approved environment hostnames.
+
+migration_id: "mig-2026-q4-sql-src-01"
+environment: "production-rehearsal"
+
+source:
+  instance: "sql-src-01.corp.example"
+  version: "SQL Server 2019 CU25 (Enterprise)"
+  collation: "SQL_Latin1_General_CP1_CI_AS"
+  auth_mode: "windows_integrated"
+  application_intent: "ReadOnly"
+
+target:
+  instance: "sql-dst-01.corp.example"
+  version: "SQL Server 2022 CU14 (Enterprise)"
+  collation: "SQL_Latin1_General_CP1_CI_AS"
+  auth_mode: "windows_integrated"
+  target_compatibility_level: 160
+
+staging:
+  backup_share: "\\\\nas-backup-01.corp.example\\sql_migrations\\sql-src-01"
+  log_directory: "C:\\DBA\\Logs\\Migration\\sql-src-01"
+  backup_compression: true
+  checksum_verify: true

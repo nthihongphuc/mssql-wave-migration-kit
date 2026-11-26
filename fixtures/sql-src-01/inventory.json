@@ -1,0 +1,264 @@
+{
+  "schema_version": "1.0",
+  "collected_at": "2026-11-18T06:30:00Z",
+  "collection_mode": "READ_ONLY",
+  "instance": {
+    "server_name": "sql-src-01.corp.example",
+    "product_version": "15.0.4355.3",
+    "product_level": "RTM",
+    "edition": "Enterprise Edition: Core-based Licensing (64-bit)",
+    "collation": "SQL_Latin1_General_CP1_CI_AS",
+    "max_memory_mb": 49152,
+    "cpu_count": 16
+  },
+  "databases": [
+    {
+      "name": "retail_core",
+      "state": "ONLINE",
+      "recovery_model": "FULL",
+      "compatibility_level": 150,
+      "size_gb": 185.4,
+      "owner": "sa",
+      "collation": "SQL_Latin1_General_CP1_CI_AS",
+      "page_verify_option": "CHECKSUM",
+      "is_read_only": false,
+      "is_cdc_enabled": false,
+      "has_tde": false
+    },
+    {
+      "name": "retail_billing",
+      "state": "ONLINE",
+      "recovery_model": "FULL",
+      "compatibility_level": 150,
+      "size_gb": 92.8,
+      "owner": "sa",
+      "collation": "SQL_Latin1_General_CP1_CI_AS",
+      "page_verify_option": "CHECKSUM",
+      "is_read_only": false,
+      "is_cdc_enabled": false,
+      "has_tde": false
+    },
+    {
+      "name": "retail_reporting",
+      "state": "ONLINE",
+      "recovery_model": "SIMPLE",
+      "compatibility_level": 150,
+      "size_gb": 240.0,
+      "owner": "sa",
+      "collation": "SQL_Latin1_General_CP1_CI_AS",
+      "page_verify_option": "CHECKSUM",
+      "is_read_only": false,
+      "is_cdc_enabled": false,
+      "has_tde": false
+    },
+    {
+      "name": "retail_audit",
+      "state": "ONLINE",
+      "recovery_model": "FULL",
+      "compatibility_level": 150,
+      "size_gb": 44.2,
+      "owner": "sa",
+      "collation": "SQL_Latin1_General_CP1_CI_AS",
+      "page_verify_option": "CHECKSUM",
+      "is_read_only": false,
+      "is_cdc_enabled": false,
+      "has_tde": false
+    },
+    {
+      "name": "standalone_crm",
+      "state": "ONLINE",
+      "recovery_model": "FULL",
+      "compatibility_level": 150,
+      "size_gb": 38.6,
+      "owner": "sa",
+      "collation": "SQL_Latin1_General_CP1_CI_AS",
+      "page_verify_option": "CHECKSUM",
+      "is_read_only": false,
+      "is_cdc_enabled": false,
+      "has_tde": false
+    }
+  ],
+  "logins": [
+    {
+      "name": "CORP\\DBA_Team",
+      "login_type": "WINDOWS_GROUP",
+      "default_database": "master",
+      "is_disabled": false,
+      "server_roles": ["sysadmin"]
+    },
+    {
+      "name": "CORP\\svc_retail_app",
+      "login_type": "WINDOWS_LOGIN",
+      "default_database": "retail_core",
+      "is_disabled": false,
+      "server_roles": []
+    },
+    {
+      "name": "app_billing_ro",
+      "login_type": "SQL_LOGIN",
+      "default_database": "retail_billing",
+      "is_disabled": false,
+      "server_roles": []
+    },
+    {
+      "name": "app_crm_rw",
+      "login_type": "SQL_LOGIN",
+      "default_database": "standalone_crm",
+      "is_disabled": false,
+      "server_roles": []
+    },
+    {
+      "name": "svc_reporting",
+      "login_type": "SQL_LOGIN",
+      "default_database": "retail_reporting",
+      "is_disabled": false,
+      "server_roles": []
+    },
+    {
+      "name": "legacy_unused_login",
+      "login_type": "SQL_LOGIN",
+      "default_database": "master",
+      "is_disabled": true,
+      "server_roles": []
+    }
+  ],
+  "custom_server_roles": [
+    "AppOperatorRole"
+  ],
+  "cross_db_dependencies": [
+    {
+      "source_db": "retail_billing",
+      "source_object": "dbo.usp_GenerateInvoice",
+      "object_type": "SQL_STORED_PROCEDURE",
+      "target_db": "retail_core",
+      "target_object": "dbo.Orders"
+    },
+    {
+      "source_db": "retail_billing",
+      "source_object": "dbo.vw_OrderTotals",
+      "object_type": "VIEW",
+      "target_db": "retail_core",
+      "target_object": "dbo.OrderItems"
+    },
+    {
+      "source_db": "retail_core",
+      "source_object": "dbo.syn_AuditEvents",
+      "object_type": "SYNONYM",
+      "target_db": "retail_audit",
+      "target_object": "dbo.AuditEvents"
+    },
+    {
+      "source_db": "retail_reporting",
+      "source_object": "rpt.vw_DailySales",
+      "object_type": "VIEW",
+      "target_db": "retail_core",
+      "target_object": "dbo.Orders"
+    },
+    {
+      "source_db": "retail_reporting",
+      "source_object": "rpt.usp_RevenueReconciliation",
+      "object_type": "SQL_STORED_PROCEDURE",
+      "target_db": "retail_billing",
+      "target_object": "dbo.Invoices"
+    },
+    {
+      "source_db": "retail_reporting",
+      "source_object": "rpt.vw_LegacyComparison",
+      "object_type": "VIEW",
+      "target_db": "legacy_archive",
+      "target_object": "dbo.HistoricalSales"
+    }
+  ],
+  "agent_jobs": [
+    {
+      "name": "Nightly_CRM_Cleanup",
+      "enabled": true,
+      "owner": "sa",
+      "category": "Application Maintenance",
+      "target_databases": ["standalone_crm"],
+      "schedule_summary": "Daily at 02:00 UTC"
+    },
+    {
+      "name": "Hourly_Billing_Reconcile",
+      "enabled": true,
+      "owner": "sa",
+      "category": "Billing",
+      "target_databases": ["retail_billing", "retail_core"],
+      "schedule_summary": "Every 1 hour"
+    },
+    {
+      "name": "Daily_Reporting_Refresh",
+      "enabled": true,
+      "owner": "sa",
+      "category": "Reporting",
+      "target_databases": ["retail_reporting"],
+      "schedule_summary": "Daily at 03:30 UTC"
+    },
+    {
+      "name": "DBA_IndexOptimize_UserDBs",
+      "enabled": true,
+      "owner": "sa",
+      "category": "Database Maintenance",
+      "target_databases": ["master"],
+      "schedule_summary": "Weekly Sunday 01:00 UTC"
+    }
+  ],
+  "linked_servers": [
+    {
+      "name": "LS_WAREHOUSE_PG",
+      "provider": "MSDASQL",
+      "data_source": "pg-analytics-01.corp.example",
+      "uses_self_mapping": false
+    },
+    {
+      "name": "LS_ERP_ARCHIVE",
+      "provider": "MSOLEDBSQL",
+      "data_source": "sql-archive-01.corp.example",
+      "uses_self_mapping": true
+    }
+  ],
+  "credentials": [
+    {
+      "name": "cred_object_storage_backup",
+      "identity": "SHARED ACCESS SIGNATURE"
+    }
+  ],
+  "sp_configure": [
+    {
+      "name": "backup compression default",
+      "configured_value": 1,
+      "run_value": 1,
+      "is_dynamic": true
+    },
+    {
+      "name": "cost threshold for parallelism",
+      "configured_value": 50,
+      "run_value": 50,
+      "is_dynamic": true
+    },
+    {
+      "name": "max degree of parallelism",
+      "configured_value": 4,
+      "run_value": 4,
+      "is_dynamic": true
+    },
+    {
+      "name": "max server memory (MB)",
+      "configured_value": 49152,
+      "run_value": 49152,
+      "is_dynamic": true
+    },
+    {
+      "name": "optimize for ad hoc workloads",
+      "configured_value": 1,
+      "run_value": 1,
+      "is_dynamic": true
+    },
+    {
+      "name": "remote admin connections",
+      "configured_value": 1,
+      "run_value": 1,
+      "is_dynamic": true
+    }
+  ]
+}

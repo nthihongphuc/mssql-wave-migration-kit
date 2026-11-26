@@ -1,0 +1,4 @@
+PyYAML>=6.0.1
+pytest>=8.0.0
+# Optional dependency for live read-only SQL Server DMV collection:
+# pyodbc>=5.1.0

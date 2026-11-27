@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from src.estimator import ThroughputProfile
 from src.generators.agent import generate_agent_jobs_script
 from src.generators.base import GeneratorContext
 from src.generators.databases import generate_wave_database_scripts
@@ -19,11 +20,16 @@ def generate_all_scripts(
     plan: MigrationPlan,
     output_dir: str | Path,
     require_approval: bool = True,
+    throughput_profile: ThroughputProfile | None = None,
 ) -> list[Path]:
     """Validate plan against inventory and emit all dbatools PowerShell migration scripts."""
     validate_plan(plan, inventory, require_approval=require_approval, raise_on_error=True)
 
-    ctx = GeneratorContext(inventory=inventory, plan=plan)
+    ctx = GeneratorContext(
+        inventory=inventory,
+        plan=plan,
+        throughput_profile=throughput_profile,
+    )
     out_path = Path(output_dir)
     out_path.mkdir(parents=True, exist_ok=True)
 

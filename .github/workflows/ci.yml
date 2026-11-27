@@ -34,6 +34,13 @@ jobs:
           --inventory fixtures/sql-src-01/inventory.json
           --waves config/waves.example.yml
 
+      - name: Estimate wave cutover durations and enforce maintenance-window SLA
+        run: >-
+          python -m src.cli estimate
+          --inventory fixtures/sql-src-01/inventory.json
+          --waves config/waves.example.yml
+          --strict-sla
+
       - name: Generate safety-checked dbatools PowerShell scripts
         run: >-
           python -m src.cli generate

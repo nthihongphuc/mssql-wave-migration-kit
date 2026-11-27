@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import pytest
 
+from src.estimator import ThroughputProfile
 from src.generators import generate_all_scripts
 from src.generators.base import ps_comment_safe, ps_quote
 from src.models import (
@@ -198,6 +199,46 @@ def test_generated_scripts_pass_real_powershell_ast_parser(
     direct_scripts = generate_all_scripts(sample_inventory, direct_plan, direct_dir)
 
     _assert_powershell_ast_parses_cleanly(phased_scripts + direct_scripts)
+
+
+def test_wave_scripts_embed_safe_cutover_eta_and_pass_ast_parser(
+    sample_inventory: ServerInventory, approved_plan: MigrationPlan, tmp_path: Path
+) -> None:
+    pass_dir = tmp_path / "sla_pass"
+    pass_scripts = generate_all_scripts(sample_inventory, approved_plan, pass_dir)
+
+    for wave_num in (1, 2):
+        script_text = (pass_dir / f"03_wave_{wave_num}_databases.ps1").read_text(encoding="utf-8")
+        eta_lines = [line.strip() for line in script_text.splitlines() if "# Cutover ETA" in line]
+        assert len(eta_lines) == 1
+        eta_line = eta_lines[0]
+        assert eta_line.startswith("# Cutover ETA")
+        assert "Pre-Stage (Online):" in eta_line
+        assert "Cutover Downtime ETA:" in eta_line
+        assert "SLA 60 min: PASS" in eta_line
+        assert "Post-Cutover Validation:" in eta_line
+
+    # Verify SLA BREACH ETA comment also stays strictly single-line and AST-valid
+    breach_plan = replace(
+        approved_plan,
+        waves=(approved_plan.waves[0], replace(approved_plan.waves[1], strategy="backup_restore")),
+    )
+    breach_dir = tmp_path / "sla_breach"
+    breach_scripts = generate_all_scripts(
+        sample_inventory,
+        breach_plan,
+        breach_dir,
+        throughput_profile=ThroughputProfile(maintenance_window_minutes=60.0),
+    )
+    w2_breach = (breach_dir / "03_wave_2_databases.ps1").read_text(encoding="utf-8")
+    assert "SLA 60 min: BREACH" in w2_breach
+    assert "Pre-Stage (Online): 0.0 min" in w2_breach
+
+    for p in pass_scripts + breach_scripts:
+        ok, msg = _check_ps_balanced_delimiters(p.read_text(encoding="utf-8"))
+        assert ok, f"Delimiter balance failed for {p.name}: {msg}"
+
+    _assert_powershell_ast_parses_cleanly(pass_scripts + breach_scripts)
 
 
 def test_ps_quote_escapes_ascii_and_unicode_quotes_and_rejects_control_chars() -> None:

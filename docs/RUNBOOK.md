@@ -24,10 +24,24 @@
 - [ ] Confirm target `tempdb` has equal-sized data files matching CPU count (up to 8 files initially) with trace-flag-free modern SQL 2022 defaults.
 - [ ] Install and test matching 64-bit ODBC System DSNs on the target host for any `MSDASQL` linked servers (e.g., `LS_WAREHOUSE_PG`).
 
-### 2.2 Staging Backup Share Verification
+### 2.2 Staging Backup Share Verification & Cutover Window Estimation
 - [ ] Confirm both source and destination SQL Server service accounts have **Modify** NTFS + SMB permissions on `\\nas-backup-01.corp.example\sql_migrations\sql-src-01`.
 - [ ] Confirm free space on the backup share is at least **1.5x** the compressed backup size of the largest wave.
-- [ ] Run a throughput smoke test from source and destination to the share and record MB/s to estimate seed and cutover durations.
+- [ ] Run a throughput smoke test from source and destination to the share, then run `cli estimate` with measured MB/s values to verify every wave fits its approved maintenance window SLA (`--strict-sla` exits `1` on SLA breach):
+
+```bash
+python -m src.cli estimate \
+  --inventory fixtures/sql-src-01/inventory.json \
+  --waves config/waves.example.yml \
+  --window-minutes 60 \
+  --parallel 2 \
+  --backup-mbps 250 \
+  --network-mbps 125 \
+  --restore-mbps 200 \
+  --strict-sla
+```
+
+- [ ] Review the generated `# Cutover ETA` header at the top of each `03_wave_<N>_databases.ps1` script to confirm Pre-Stage (Online), Cutover Downtime ETA, and Post-Cutover Validation timelines align with the change ticket.
 
 ### 2.3 Pre-Stage Server Objects & Seeding
 Run dry-runs first with `-WhatIf`, inspect transcripts, then execute:

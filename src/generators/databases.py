@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from src.estimator import estimate_wave
 from src.generators.base import (
     GeneratorContext,
     build_ps_script,
@@ -21,11 +22,22 @@ def _build_wave_script(ctx: GeneratorContext, wave: WaveDefinition) -> str:
     simple_dbs = [db for db in canonical_dbs if db_map[db].recovery_model == "SIMPLE"]
     source_readonly_dbs = [db for db in canonical_dbs if db_map[db].is_read_only]
 
+    wave_est = estimate_wave(ctx.inventory, wave, profile=ctx.throughput_profile)
+    sla_status = "PASS" if wave_est.fits_window else "BREACH"
+    eta_summary = ps_comment_safe(
+        f"Pre-Stage (Online): {wave_est.prestage_minutes:.1f} min | "
+        f"Cutover Downtime ETA: {wave_est.cutover_downtime_minutes:.1f} min "
+        f"(SLA {wave_est.maintenance_window_minutes:.0f} min: {sla_status}) | "
+        f"Post-Cutover Validation: {wave_est.post_cutover_validation_minutes:.1f} min "
+        f"[streams={wave_est.parallel_streams_used}, size={wave_est.total_size_gb:.1f} GB]"
+    )
+
     body: list[str] = [
         f"# Wave {wave.wave_number}: {ps_comment_safe(wave.name)}",
         f"# Strategy           : {ps_comment_safe(wave.strategy)}",
         f"# Maintenance Window : {ps_comment_safe(wave.maintenance_window_utc)}",
         f"# Databases          : {ps_comment_safe(', '.join(canonical_dbs))}",
+        f"# Cutover ETA        : {eta_summary}",
         "",
         "Write-Host \"[Preflight] Checking backup share path '$BackupShare'...\" -ForegroundColor Yellow",
         "if (-not (Test-Path -LiteralPath $BackupShare)) {",

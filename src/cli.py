@@ -3,11 +3,17 @@
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 import sys
 from typing import Sequence
 
 from src.deps import build_dependency_graph
+from src.estimator import (
+    ThroughputProfile,
+    estimate_migration,
+    format_estimate_markdown,
+)
 from src.generators import generate_all_scripts
 from src.models import MigrationKitError, ServerInventory
 from src.planner import generate_draft_plan, load_plan, save_plan, validate_plan
@@ -112,6 +118,46 @@ def _cmd_graph(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_estimate(args: argparse.Namespace) -> int:
+    inventory = ServerInventory.from_json_file(args.inventory)
+    plan = load_plan(args.waves)
+    profile = ThroughputProfile(
+        backup_mb_per_sec=args.backup_mbps,
+        network_mb_per_sec=args.network_mbps,
+        restore_mb_per_sec=args.restore_mbps,
+        checkdb_mb_per_sec=args.checkdb_mbps,
+        compression_ratio=args.compression_ratio,
+        log_churn_pct=args.log_churn_pct,
+        parallel_streams=args.parallel,
+        per_db_overhead_minutes=args.overhead_minutes,
+        maintenance_window_minutes=args.window_minutes,
+    )
+    report = estimate_migration(inventory=inventory, plan=plan, profile=profile)
+
+    if args.format == "json":
+        rendered = json.dumps(report.to_dict(), indent=2) + "\n"
+    else:
+        rendered = format_estimate_markdown(report)
+
+    if args.output:
+        out_path = Path(args.output)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(rendered, encoding="utf-8", newline="\n")
+        print(f"[OK] Cutover estimate ({args.format}) written to: {out_path}")
+    else:
+        print(rendered, end="")
+
+    if args.strict_sla and not report.all_waves_fit_window:
+        waves_list = ", ".join(str(w) for w in report.breaching_waves)
+        print(
+            f"[SLA-BREACH] Wave(s) {waves_list} exceed maintenance window SLA "
+            f"of {profile.maintenance_window_minutes:.1f} min.",
+            file=sys.stderr,
+        )
+        return 1
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="mssql-wave-kit",
@@ -153,6 +199,80 @@ def build_parser() -> argparse.ArgumentParser:
     p_graph.add_argument("--waves", default="", help="Optional waves.yml to overlay wave subgraphs")
     p_graph.add_argument("--output", default="", help="Optional output file path (.mmd)")
     p_graph.set_defaults(func=_cmd_graph)
+
+    p_est = sub.add_parser(
+        "estimate",
+        help="Estimate wave pre-stage, cutover downtime, post-cutover validation, and SLA compliance",
+    )
+    p_est.add_argument("--inventory", required=True, help="Path to read-only inventory.json")
+    p_est.add_argument("--waves", required=True, help="Path to waves.yml")
+    p_est.add_argument(
+        "--window-minutes",
+        type=float,
+        default=60.0,
+        help="Maintenance window cutover downtime SLA in minutes (default: 60.0)",
+    )
+    p_est.add_argument(
+        "--parallel",
+        type=int,
+        default=2,
+        help="Concurrent database streams per wave (default: 2)",
+    )
+    p_est.add_argument(
+        "--backup-mbps",
+        type=float,
+        default=250.0,
+        help="Source backup read throughput in MB/s (default: 250.0)",
+    )
+    p_est.add_argument(
+        "--network-mbps",
+        type=float,
+        default=125.0,
+        help="Network transfer throughput in MB/s (default: 125.0)",
+    )
+    p_est.add_argument(
+        "--restore-mbps",
+        type=float,
+        default=200.0,
+        help="Destination restore write throughput in MB/s (default: 200.0)",
+    )
+    p_est.add_argument(
+        "--checkdb-mbps",
+        type=float,
+        default=300.0,
+        help="Post-cutover DBCC CHECKDB throughput in MB/s (default: 300.0)",
+    )
+    p_est.add_argument(
+        "--compression-ratio",
+        type=float,
+        default=0.35,
+        help="Backup compression ratio in (0.0, 1.0] (default: 0.35)",
+    )
+    p_est.add_argument(
+        "--log-churn-pct",
+        type=float,
+        default=2.0,
+        help="Tail-log / final diff churn percentage of DB size (default: 2.0)",
+    )
+    p_est.add_argument(
+        "--overhead-minutes",
+        type=float,
+        default=2.0,
+        help="Per-database cutover overhead in minutes (default: 2.0)",
+    )
+    p_est.add_argument(
+        "--format",
+        choices=("markdown", "json"),
+        default="markdown",
+        help="Output format (default: markdown)",
+    )
+    p_est.add_argument("--output", default="", help="Optional output file path (.md or .json)")
+    p_est.add_argument(
+        "--strict-sla",
+        action="store_true",
+        help="Exit with code 1 if any wave's estimated cutover downtime exceeds --window-minutes",
+    )
+    p_est.set_defaults(func=_cmd_estimate)
 
     return parser
 

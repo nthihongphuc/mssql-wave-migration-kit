@@ -5,9 +5,12 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import re
-from typing import Iterable
+from typing import TYPE_CHECKING, Iterable
 
 from src.models import MigrationPlan, ServerInventory, ValidationError
+
+if TYPE_CHECKING:
+    from src.estimator import ThroughputProfile
 
 
 # PowerShell's lexer treats ASCII apostrophe AND four Unicode single-quote variants
@@ -24,6 +27,7 @@ class GeneratorContext:
     generated_at: str = field(
         default_factory=lambda: datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     )
+    throughput_profile: ThroughputProfile | None = None
 
 
 def _is_forbidden_control_char(ch: str) -> bool:

@@ -1,0 +1,42 @@
+name: CI — Wave Planner & PowerShell Generator
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+
+jobs:
+  verify:
+    name: Pytest, Wave Validation & dbatools Script Generation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Pytest & PowerShell AST safety suite
+        run: python -m pytest -v
+
+      - name: Validate approved wave plan against fixture inventory
+        run: >-
+          python -m src.cli validate
+          --inventory fixtures/sql-src-01/inventory.json
+          --waves config/waves.example.yml
+
+      - name: Generate safety-checked dbatools PowerShell scripts
+        run: >-
+          python -m src.cli generate
+          --inventory fixtures/sql-src-01/inventory.json
+          --waves config/waves.example.yml
+          --output-dir /tmp/wave_out

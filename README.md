@@ -1,5 +1,14 @@
 # mssql-wave-migration-kit
 
+[![CI](https://github.com/nthihongphuc/mssql-wave-migration-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/nthihongphuc/mssql-wave-migration-kit/actions/workflows/ci.yml)
+![SQL Server](https://img.shields.io/badge/SQL%20Server-2019%20%E2%86%92%202022-CC2927?style=flat-square&logo=microsoftsqlserver&logoColor=white)
+![dbatools 2.x](https://img.shields.io/badge/dbatools-2.x-5391FE?style=flat-square&logo=powershell&logoColor=white)
+![PowerShell](https://img.shields.io/badge/PowerShell-AST%20Verified-012456?style=flat-square&logo=powershell&logoColor=white)
+![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/License-MIT-2EA44F?style=flat-square)](./LICENSE)
+
+[Architecture](#architecture--workflow) • [Safety Guarantees](#core-dba-safety-guarantees) • [Quickstart](#quickstart) • [Verification](#sample-cli--generated-output) • [License](#license)
+
 > **Read-Only SQL Server Migration Wave Planner & Safety-Checked `dbatools` PowerShell Script Generator**
 
 A clean-room DBA engineering toolkit for planning and executing zero-surprise, phased SQL Server instance migrations (e.g., SQL Server 2019 -> SQL Server 2022). Instead of running opaque all-in-one migration tools directly against production, `mssql-wave-migration-kit` enforces a strict **collect -> analyze -> human-approve -> generate -> dry-run -> cutover** workflow.
@@ -189,3 +198,10 @@ mssql-wave-migration-kit/
 
 - [Production Cutover Runbook](docs/RUNBOOK.md)
 - [Go / No-Go Checklist](docs/GO_NOGO_CHECKLIST.md)
+
+---
+
+## License
+
+Licensed under the [MIT License](./LICENSE).
+
